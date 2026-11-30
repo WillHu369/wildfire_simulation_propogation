@@ -28,7 +28,7 @@ def client(tmp_path):
 
 
 def test_lists_every_input_folder_with_its_sources(client):
-    data = client.get("/api/scenarios").get_json()
+    data = client.get("/api/scenarios.json").get_json()
     assert data["sources"] == [
         "serial",
         "parallel",
@@ -42,14 +42,14 @@ def test_lists_every_input_folder_with_its_sources(client):
     ]
 
 
-def get_run(client, url, **headers):
-    response = client.get(url, headers=headers)
+def get_run(client, url):
+    response = client.get(url)
     assert response.status_code == 200
-    return unpack(response.data)
+    return unpack(gzip.decompress(response.data))
 
 
 def test_returns_run_data_as_binary(client):
-    header, arrays = get_run(client, "/api/scenarios/mocks/examples/small")
+    header, arrays = get_run(client, "/api/runs/mocks/examples/small.bin")
     assert header["has_run"]
     assert (header["rows"], header["cols"]) == (16, 20)
     assert "NOT PROPAGATOR" in header["model"]
@@ -62,28 +62,32 @@ def test_returns_run_data_as_binary(client):
 
 def test_binary_matches_files(client, tmp_path):
     terrain, _ = common.load_scenario(tmp_path / "inputs" / "examples" / "small")
-    _, arrays = get_run(client, "/api/scenarios/mocks/examples/small")
+    _, arrays = get_run(client, "/api/runs/mocks/examples/small.bin")
     np.testing.assert_array_equal(arrays["elevation_m"], terrain["elevation_m"].ravel())
     np.testing.assert_array_equal(arrays["water_mask"], terrain["water_mask"].ravel())
 
 
-def test_gzip_when_accepted(client):
-    plain = client.get("/api/scenarios/mocks/examples/small")
-    zipped = client.get("/api/scenarios/mocks/examples/small", headers={"Accept-Encoding": "gzip"})
-    assert "Content-Encoding" not in plain.headers
-    assert zipped.headers["Content-Encoding"] == "gzip"
-    assert gzip.decompress(zipped.data) == plain.data
+def test_data_is_gzipped_for_the_page_to_unpack(client):
+    response = client.get("/api/runs/mocks/examples/small.bin", headers={"Accept-Encoding": "gzip"})
+    assert "Content-Encoding" not in response.headers
+    assert response.data[:2] == bytes([0x1F, 0x8B])
 
 
 def test_missing_run_returns_terrain_only(client):
-    header, arrays = get_run(client, "/api/scenarios/parallel/examples/small")
+    header, arrays = get_run(client, "/api/terrain/examples/small.bin")
     assert not header["has_run"]
     assert set(arrays["ignition_time_s"].tolist()) == {common.NEVER_IGNITED}
     assert arrays["elevation_m"].size == 16 * 20
 
 
 @pytest.mark.parametrize(
-    "url", ["/api/scenarios/mocks/missing", "/api/scenarios/other/examples/small"]
+    "url",
+    [
+        "/api/runs/mocks/missing.bin",
+        "/api/runs/other/examples/small.bin",
+        "/api/runs/parallel/examples/small.bin",
+        "/api/terrain/missing.bin",
+    ],
 )
 def test_unknown_scenario_or_source_is_404(client, url):
     assert client.get(url).status_code == 404
@@ -92,7 +96,7 @@ def test_unknown_scenario_or_source_is_404(client, url):
 def test_serves_viewer_page_and_terrain_colors(client):
     assert b"app.js" in client.get("/").data
     assert client.get("/static/vendor/three.module.min.js").status_code == 200
-    header, _ = get_run(client, "/api/scenarios/mocks/examples/small")
+    header, _ = get_run(client, "/api/runs/mocks/examples/small.bin")
     assert all(t["color"].startswith("#") for t in header["terrain_types"].values())
 
 
@@ -100,11 +104,11 @@ def test_burn_durations_come_from_settings_and_terrain(client, tmp_path):
     terrain, settings = common.load_scenario(tmp_path / "inputs" / "examples" / "small")
     expected = common.burn_durations(terrain["terrain_type"], settings, common.load_terrain_table())
     for source in ["serial", "mocks"]:
-        _, arrays = get_run(client, f"/api/scenarios/{source}/examples/small")
+        _, arrays = get_run(client, f"/api/runs/{source}/examples/small.bin")
         np.testing.assert_allclose(arrays["burn_duration_s"], expected.ravel())
 
 
 def test_ensemble_run_includes_burn_probability(client):
-    header, arrays = get_run(client, "/api/scenarios/serial_ensemble/examples/small")
+    header, arrays = get_run(client, "/api/runs/serial_ensemble/examples/small.bin")
     assert header["has_run"]
     assert set(arrays["burn_probability"].tolist()) == {1.0}

@@ -4,7 +4,7 @@ import json
 import struct
 
 import numpy as np
-from flask import Flask, Response, abort, jsonify, request
+from flask import Flask, Response, abort, jsonify
 
 from . import common
 from .generator import REPO_ROOT
@@ -62,10 +62,10 @@ def unpack(blob):
     return header, arrays
 
 
-def load_for_browser(root, name, source):
+def load_for_browser(root, name, source=None):
     terrain, settings = common.load_scenario(root / "inputs" / name)
-    folder = run_folder(root, source, name)
-    has_run = (folder / "ignition_time_s.csv").exists()
+    folder = run_folder(root, source, name) if source else None
+    has_run = folder is not None and (folder / "ignition_time_s.csv").exists()
     if has_run:
         ignition = common.load_run(folder)
     else:
@@ -74,8 +74,10 @@ def load_for_browser(root, name, source):
     table = common.load_terrain_table()
     arrays = terrain | ignition
     arrays["burn_duration_s"] = common.burn_durations(terrain["terrain_type"], settings, table)
-    metadata_path = folder / "metadata.json"
-    metadata = json.loads(metadata_path.read_text()) if metadata_path.exists() else {}
+    metadata_path = folder / "metadata.json" if has_run else None
+    metadata = (
+        json.loads(metadata_path.read_text()) if metadata_path and metadata_path.exists() else {}
+    )
     rows, cols = terrain["terrain_type"].shape
     header = {
         "scenario": name,
@@ -99,20 +101,25 @@ def create_app(root=REPO_ROOT):
     def index():
         return app.send_static_file("index.html")
 
-    @app.get("/api/scenarios")
+    def binary(body):
+        return Response(gzip.compress(body, compresslevel=1), mimetype="application/octet-stream")
+
+    @app.get("/api/scenarios.json")
     def scenarios():
         return jsonify({"sources": SOURCES, "scenarios": find_scenarios(root)})
 
-    @app.get("/api/scenarios/<source>/<path:name>")
-    def scenario(source, name):
-        if source not in SOURCES or name not in [s["name"] for s in find_scenarios(root)]:
+    @app.get("/api/runs/<source>/<path:name>.bin")
+    def run(source, name):
+        found = {s["name"]: s["sources"] for s in find_scenarios(root)}
+        if source not in found.get(name, []):
             abort(404)
-        body = load_for_browser(root, name, source)
-        response = Response(body, mimetype="application/octet-stream")
-        if "gzip" in request.headers.get("Accept-Encoding", ""):
-            response.set_data(gzip.compress(body, compresslevel=1))
-            response.headers["Content-Encoding"] = "gzip"
-        return response
+        return binary(load_for_browser(root, name, source))
+
+    @app.get("/api/terrain/<path:name>.bin")
+    def terrain(name):
+        if name not in [s["name"] for s in find_scenarios(root)]:
+            abort(404)
+        return binary(load_for_browser(root, name))
 
     return app
 

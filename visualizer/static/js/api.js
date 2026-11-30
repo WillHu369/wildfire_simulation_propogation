@@ -2,11 +2,28 @@ const ARRAY_TYPES = { float32: Float32Array, uint8: Uint8Array };
 const MOISTURE = /\/moisture_(\d+)$/;
 
 export async function fetchScenarios() {
-  return (await fetch("/api/scenarios")).json();
+  const response = await fetch("api/scenarios.json");
+  if (!response.ok) throw new Error(`scenario list unavailable (${response.status})`);
+  return response.json();
 }
 
-export async function fetchRun(folder, name) {
-  const buffer = await (await fetch(`/api/scenarios/${folder}/${name}`)).arrayBuffer();
+async function fetchPacked(url) {
+  const response = await fetch(url);
+  if (!response.ok) return null;
+  const stream = response.body.pipeThrough(new DecompressionStream("gzip"));
+  return new Response(stream).arrayBuffer();
+}
+
+export async function fetchRun(folder, scenario) {
+  const urls = [`api/runs/${folder}/${scenario.name}.bin`, `api/terrain/${scenario.name}.bin`];
+  if (!scenario.sources.includes(folder)) urls.shift();
+  let buffer = null;
+  for (const url of urls) {
+    buffer = await fetchPacked(url);
+    if (buffer) break;
+  }
+  if (!buffer) throw new Error(`no data for ${scenario.name}`);
+
   const size = new DataView(buffer).getUint32(0, true);
   const run = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, size)));
   const start = 4 + size;

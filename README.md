@@ -33,6 +33,18 @@ On macOS or Linux, use `python3.12` and `.venv/bin/python` instead.
 
 Open <http://127.0.0.1:5000>. Pick a scenario, an output source (serial, parallel or mocks) and whether to show a single run or the ensemble. The sidebar colours the ground by vegetation, elevation, arrival time or, for ensembles, burn probability. Sources without a run for that scenario are greyed out, and the page then shows the terrain only. Use `--port 5001` if port 5000 is busy. The look of the page is defined in [`visualizer/STYLE.md`](visualizer/STYLE.md); change the tokens there rather than adding new values.
 
+## Publish on GitHub Pages
+
+The viewer can run as a plain static site, because every run is pre-computed:
+
+```sh
+.venv/Scripts/python -m visualizer.export site
+```
+
+This writes the page plus `api/scenarios.json` and one gzip-compressed `api/runs/<source>/<name>.bin` per run (about 22 MB); scenarios with no runs at all also get an `api/terrain/<name>.bin`. The Flask server serves the same URLs and the same compressed data, so the page behaves the same either way.
+
+The workflow in `.github/workflows/pages.yml` runs this export and deploys it on every push to `main`. To turn it on, open the repository's **Settings → Pages** and set **Source** to **GitHub Actions**. The site is then published at `https://<owner>.github.io/<repository>/`. GitHub Pages needs a public repository unless the account has a paid plan.
+
 ## Generate scenarios
 
 ```sh

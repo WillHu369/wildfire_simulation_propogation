@@ -21,6 +21,7 @@ controls.enableDamping = true;
 controls.maxPolarAngle = Math.PI * 0.48;
 const clock = new THREE.Clock();
 
+const MODES = ["single", "ensemble"];
 const state = { run: null, time: 0, playing: false, fire: null, fireTime: null, loads: 0 };
 
 const isMap = () => checked("view") === "map";
@@ -85,8 +86,15 @@ function updateFire(seconds) {
 
 async function loadRun(startTime = 0) {
   const load = ++state.loads;
-  const data = await fetchRun(folderFor(checked("source")), currentScenario().name);
+  let data;
+  try {
+    data = await fetchRun(folderFor(checked("source")), currentScenario());
+  } catch (error) {
+    if (load === state.loads) $("status").textContent = `Could not load: ${error.message}`;
+    return;
+  }
   if (load !== state.loads) return;
+  $("status").textContent = "";
 
   if (state.run) {
     const old = state.run;
@@ -141,18 +149,22 @@ function currentScenario() {
   return group[checked("moisture")] ?? group[""] ?? Object.values(group)[0];
 }
 
-function showOptions() {
-  const group = groups[$("scenario").value];
-  const moistures = [...document.querySelectorAll('input[name="moisture"]')];
-  for (const input of moistures) input.disabled = !(input.value in group);
-  if (moistures.find((input) => input.checked)?.disabled) {
-    const available = moistures.find((input) => !input.disabled);
+function limitTo(name, isAvailable) {
+  const inputs = [...document.querySelectorAll(`input[name="${name}"]`)];
+  for (const input of inputs) input.disabled = !isAvailable(input.value);
+  if (inputs.find((input) => input.checked)?.disabled) {
+    const available = inputs.find((input) => !input.disabled);
     if (available) available.checked = true;
   }
-  const scenario = currentScenario();
-  for (const input of document.querySelectorAll('input[name="source"]')) {
-    input.disabled = !scenario.sources.includes(folderFor(input.value));
-  }
+}
+
+function showOptions() {
+  const group = groups[$("scenario").value];
+  limitTo("moisture", (level) => level in group);
+  const runs = currentScenario().sources;
+  const has = (source, mode) => runs.includes(mode === "ensemble" ? `${source}_ensemble` : source);
+  limitTo("source", (source) => MODES.some((mode) => has(source, mode)));
+  limitTo("mode", (mode) => has(checked("source"), mode));
 }
 
 function restart() {
@@ -164,7 +176,10 @@ function onOptionChange(name) {
   if (["scenario", "moisture", "mode"].includes(name)) {
     showOptions();
     loadRun();
-  } else if (name === "source") loadRun();
+  } else if (name === "source") {
+    showOptions();
+    loadRun();
+  }
   else if (name === "view") {
     applyView();
     restart();
@@ -190,8 +205,8 @@ $("scenario").addEventListener("change", () => onOptionChange("scenario"));
 
 setupOptions(
   {
-    source: { container: "sources", values: outputs },
-    mode: { container: "modes", values: ["single", "ensemble"], default: "single" },
+    source: { container: "sources", values: outputs, default: outputs[0] },
+    mode: { container: "modes", values: MODES, default: "single" },
     moisture: { container: "moistures", values: levels, default: levels[0], label: (v) => `${v}%` },
     view: { container: "views", values: ["3D", "map"], default: "3D" },
     color: {
@@ -206,10 +221,6 @@ setupOptions(
   onOptionChange,
 );
 showOptions();
-if (!checked("source")) {
-  check("source", currentScenario().sources.find((s) => outputs.includes(s)) ?? outputs[0]);
-  showOptions();
-}
 
 $("time").addEventListener("input", (e) => setTime(Number(e.target.value)));
 $("play").addEventListener("click", () => {
