@@ -1,51 +1,22 @@
 #include "simulation.hpp"
 
-#include <cmath>
 #include <functional>
 #include <limits>
 #include <queue>
-#include <stdexcept>
-#include <string>
 #include <utility>
 
-#include "probability.hpp"
-#include "rng.hpp"
-#include "travel_time.hpp"
+#include "simulation_common.hpp"
 
 namespace wildfire {
 namespace {
 
-constexpr double kPi = 3.14159265358979323846;
-
-// Moore neighborhood, in order N, NE, E, SE, S, SW, W, NW.
-// Row 0 is north, so "north" is row - 1.
-constexpr int kDRow[8] = {-1, -1, 0, 1, 1, 1, 0, -1};
-constexpr int kDCol[8] = {0, 1, 1, 1, 0, -1, -1, -1};
-
 constexpr long long kNoPending = std::numeric_limits<long long>::max();
-
-// Converts a travel time to whole timesteps [OURS]: round to nearest, at
-// least 1 step so fire never crosses a cell within the step it ignited.
-long long delay_to_steps(double delay_s, double dt) {
-  const long long steps = std::llround(delay_s / dt);
-  return steps < 1 ? 1 : steps;
-}
-
-// Bearing of a neighbor offset, degrees clockwise from north.
-double bearing_deg(int d_row, int d_col) {
-  return std::atan2(static_cast<double>(d_col), static_cast<double>(-d_row)) *
-         180.0 / kPi;
-}
 
 }  // namespace
 
 SimResult run_simulation(const Grid& grid, const SimConfig& cfg) {
-  if (!(cfg.timestep_s > 0.0)) {
-    throw std::invalid_argument("timestep_s must be > 0");
-  }
-  if (cfg.max_duration_s < 0.0) {
-    throw std::invalid_argument("max_duration_s must be >= 0");
-  }
+  // Checks the settings and ignitions before anything runs.
+  const std::vector<StartIgnition> starts = start_ignitions(grid, cfg);
 
   const int n = grid.size();
   const double dt = cfg.timestep_s;
@@ -68,29 +39,9 @@ SimResult run_simulation(const Grid& grid, const SimConfig& cfg) {
     events.push({step, cell});
   };
 
-  for (const Ignition& ig : cfg.ignitions) {
-    const std::string where =
-        "ignition (row " + std::to_string(ig.row) + ", col " +
-        std::to_string(ig.col) + ")";
-    if (!grid.in_bounds(ig.row, ig.col)) {
-      throw std::invalid_argument(
-          where + " is outside the " + std::to_string(grid.rows) + " x " +
-          std::to_string(grid.cols) + " grid (rows/cols start at 0)");
-    }
-    const int cell = grid.index(ig.row, ig.col);
-    if (!is_burnable(grid.terrain[cell])) {
-      throw std::invalid_argument(
-          where + " is on " + terrain_name(grid.terrain[cell]) +
-          " terrain, which cannot burn");
-    }
-    if (ig.time_s < 0.0) {
-      throw std::invalid_argument(where + " has a negative start time");
-    }
-    schedule(cell, std::llround(ig.time_s / dt));
-  }
+  for (const StartIgnition& start : starts) schedule(start.cell, start.step);
 
-  const long long max_step =
-      static_cast<long long>(std::floor(cfg.max_duration_s / dt + 1e-9));
+  const long long max_step = last_step(cfg);
 
   std::vector<int> newly_ignited;
   long long step = 0;
@@ -114,62 +65,21 @@ SimResult run_simulation(const Grid& grid, const SimConfig& cfg) {
 
     // 2. Each newly ignited cell tries each eligible neighbor exactly once.
     for (const int src : newly_ignited) {
-      const int row = src / grid.cols;
-      const int col = src % grid.cols;
-      const Terrain src_terrain = grid.terrain[src];
-
-      for (int k = 0; k < 8; ++k) {
-        const int nrow = row + kDRow[k];
-        const int ncol = col + kDCol[k];
-        if (!grid.in_bounds(nrow, ncol)) continue;
-        const int tgt = grid.index(nrow, ncol);
-        const Terrain tgt_terrain = grid.terrain[tgt];
-        // Burning or burned-out cells are not targets. Cells with only a
-        // pending ignition are, and may receive an earlier arrival.
-        if (!is_burnable(tgt_terrain)) continue;
-        if (res.ignition_time_s[tgt] != kNeverIgnited) continue;
-
+      for (int k = 0; k < kNeighbors; ++k) {
+        const SpreadAttempt attempt =
+            try_spread(grid, res.ignition_time_s, cfg.seed, src, k);
+        if (!attempt.attempted) continue;
         ++res.spread_attempts;
-
-        // Slope from source to target: rise over horizontal run, + uphill.
-        const bool diagonal = kDRow[k] != 0 && kDCol[k] != 0;
-        const double run_m =
-            grid.cell_size_m * (diagonal ? std::sqrt(2.0) : 1.0);
-        const double rise_m = grid.elevation_m[tgt] - grid.elevation_m[src];
-        const double tan_phi = rise_m / run_m;
-        // Wind at the SOURCE cell, as in the CIMA reference code [REF].
-        const double wind_speed = grid.wind_speed_m_s[src];
-        const double wind_toward = grid.wind_direction_deg[src];
-        const double bearing = bearing_deg(kDRow[k], kDCol[k]);
-
-        // Eq. 1-2: alpha_wh = alpha_w * alpha_h; e_m from the TARGET cell's
-        // fuel moisture, the fuel that has to catch.
-        SpreadModifiers mods;
-        mods.alpha_w = wind_probability_factor(wind_speed, wind_toward, bearing);
-        mods.alpha_h = slope_probability_factor(tan_phi);
-        mods.e_m = moisture_probability_factor(grid.moisture[tgt]);
-        const double p = spread_probability(src_terrain, tgt_terrain, mods);
-        const double r = spread_draw(cfg.seed, static_cast<std::uint64_t>(src),
-                                     static_cast<std::uint64_t>(tgt));
-        if (!spread_succeeds(p, r)) continue;
+        if (!attempt.succeeded) continue;
 
         ++res.successful_spreads;
-
-        const double wind_along =
-            wind_component_along(wind_speed, wind_toward, bearing);
-        // The fire travels along the ground, including the climb [REF].
-        const double distance = std::hypot(run_m, rise_m);
-        // Moisture of the TARGET cell, as in the CIMA reference code [REF].
-        const double delay_s = travel_time_seconds(
-            distance, nominal_speed_m_per_min(src_terrain),
-            wind_speed_factor(wind_along), slope_speed_factor(tan_phi),
-            moisture_speed_factor(grid.moisture[tgt]));
-        if (res.min_travel_time_s < 0.0 || delay_s < res.min_travel_time_s) {
-          res.min_travel_time_s = delay_s;
+        if (res.min_travel_time_s < 0.0 ||
+            attempt.delay_s < res.min_travel_time_s) {
+          res.min_travel_time_s = attempt.delay_s;
         }
-        if (delay_s < 2.0 * dt) ++res.short_crossings;
+        if (attempt.delay_s < 2.0 * dt) ++res.short_crossings;
 
-        schedule(tgt, step + delay_to_steps(delay_s, dt));
+        schedule(attempt.target, step + delay_to_steps(attempt.delay_s, dt));
       }
     }
 
@@ -178,10 +88,7 @@ SimResult run_simulation(const Grid& grid, const SimConfig& cfg) {
     if (pending_cells == 0) break;
   }
 
-  res.hit_max_duration = step > max_step;
-  if (res.hit_max_duration) step = max_step;
-  res.steps = step + 1;
-  res.end_time_s = static_cast<double>(step) * dt;
+  finish_result(res, step, max_step, dt);
   return res;
 }
 

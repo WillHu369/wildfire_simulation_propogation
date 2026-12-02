@@ -19,6 +19,7 @@ add_library(wildfire_core
   src/json.cpp
   src/config.cpp
   src/io.cpp
+  src/simulation_common.cpp
   src/simulation.cpp
 )
 target_include_directories(wildfire_core PUBLIC include)
