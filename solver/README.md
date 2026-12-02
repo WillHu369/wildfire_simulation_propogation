@@ -1,6 +1,6 @@
-# Wildfire Solver (serial draft)
+# Wildfire Solver
 
-This is a C++17 serial implementation of a simplified PROPAGATOR model (Trucchia et al. 2020). It reads a scenario folder (a `settings.json` plus per-cell CSV layers), simulates fire spread, and writes the ignition grid described in [`docs/INPUTS_OUTPUTS.md`](../docs/INPUTS_OUTPUTS.md).
+This is a C++17 implementation of a simplified PROPAGATOR model (Trucchia et al. 2020), with a serial version and an OpenMP parallel version for one machine. It reads a scenario folder (a `settings.json` plus per-cell CSV layers), simulates fire spread, and writes the ignition grid described in [`docs/INPUTS_OUTPUTS.md`](../docs/INPUTS_OUTPUTS.md). Both versions give exactly the same results.
 
 ## Build and test
 
@@ -13,18 +13,27 @@ ctest --test-dir build --output-on-failure
 
 Any CMake generator works. `-G Ninja` is just what was used during development. On Windows with Strawberry Perl's MinGW, put `C:\Strawberry\c\bin` on `PATH` before running the executables, or they exit with code 127 (missing runtime DLLs).
 
-## Run
-
-The solver takes two arguments: a scenario folder (or the `settings.json` inside it) and an output folder. Outputs mirror the input layout under `outputs/serial/` (the parallel solver uses `outputs/parallel/`), so `inputs/examples/<name>` writes to `outputs/serial/examples/<name>`:
+CMake finds OpenMP automatically (GCC and MSVC have it built in). If it can't, everything still builds with a warning, but the parallel version is limited to 1 thread. Without CMake, one command builds the solver:
 
 ```sh
+g++ -std=c++17 -O3 -fopenmp -Isolver/include solver/src/*.cpp -o wildfire_solver
+```
+
+## Run
+
+The solver takes a scenario folder (or the `settings.json` inside it), an output folder, and optionally `--threads N`. Without `--threads` the serial version runs; with it, the OpenMP version runs on N threads. Outputs mirror the input layout under `outputs/serial/` or `outputs/parallel/`:
+
+```sh
+# serial
 solver/build/wildfire_solver inputs/examples/size_032/moisture_0 outputs/serial/examples/size_032/moisture_0
+# OpenMP, 4 threads
+solver/build/wildfire_solver inputs/examples/size_032/moisture_0 outputs/parallel/examples/size_032/moisture_0 --threads 4
 ```
 
 The solver writes two files to the output folder:
 
 - `ignition_time_s.csv`: seconds since the start for each cell, or `-1` if the cell never ignited. Three decimals, same layout as the inputs.
-- `metadata.json`: model name, grid size, end time, compute wall time, fastest cell crossing (`min_travel_time_s`), crossings shorter than two timesteps (`short_crossings`), summary counts, and the settings used.
+- `metadata.json`: model name, `solver` (`serial` or `parallel`), grid size, end time, compute wall time (`wall_time_s`, the simulation only, not reading or writing files), `threads`, fastest cell crossing (`min_travel_time_s`), crossings shorter than two timesteps (`short_crossings`), summary counts, and the settings used.
 
 How long a cell is *shown* burning is up to the visualizer; the solver does not output it.
 
@@ -97,10 +106,12 @@ Each function in the headers has a short In / Out / Why comment.
 |---|---|
 | `terrain.*` | Terrain enum, PPR Table 1 (`p_n`, `v_n`), stored as printed in the paper |
 | `probability.*` | PPR Eq. 1 and the spread decision (`r < p`) |
-| `rng.hpp` | Deterministic draw keyed by (seed, source cell, target cell). It does not depend on processing order or MPI rank. |
+| `rng.hpp` | Deterministic draw keyed by (seed, source cell, target cell). It does not depend on processing order or thread, which is what lets the serial and parallel versions agree exactly. |
 | `travel_time.*` | PPR Eq. 3–6 |
 | `grid.hpp` | Per-cell layers: terrain, elevation, moisture, wind speed and direction |
-| `simulation.*` | Fixed-timestep loop: activate, spread once, stop when nothing is pending |
+| `simulation_common.*` | Shared by both loops: one spread attempt's physics (`try_spread`), start-up checks, rounding to timesteps |
+| `simulation.*` | Serial fixed-timestep loop: activate, spread once, stop when nothing is pending |
+| `simulation_parallel.*` | OpenMP version of the loop (`--threads`), same results as the serial one |
 | `json.*` | Small dependency-free JSON parser for `settings.json` |
 | `config.*` | Reads `settings.json` and locates the layer files |
 | `io.*` | Reads the CSV layers (with unit conversion), writes the outputs |

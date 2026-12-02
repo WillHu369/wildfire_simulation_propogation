@@ -63,7 +63,7 @@ The model parameters (PROPAGATOR Table 1 spread probabilities, nominal spread sp
 | File | Contents |
 |---|---|
 | `ignition_time_s.csv` | Seconds since the start at which each cell ignited, or `-1` if it never did. Same shape and orientation as the inputs, three decimals. |
-| `metadata.json` | `model`, `solver`, `scenario`, `grid` (rows, cols), `cell_size_m`, `end_time_s`, `never_ignited` (-1), `run` (wall time, steps, fastest cell crossing `min_travel_time_s`, `short_crossings`, counts) and the `settings` used. |
+| `metadata.json` | `model`, `solver` (`serial` or `parallel`), `scenario`, `grid` (rows, cols), `cell_size_m`, `end_time_s`, `never_ignited` (-1), `run` (wall time, `threads`, steps, fastest cell crossing `min_travel_time_s`, `short_crossings`, counts) and the `settings` used. |
 
 ### Ensemble outputs
 

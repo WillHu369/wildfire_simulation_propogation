@@ -6,7 +6,7 @@ Final project for CSCI 596: a C++ wildfire spread solver based on PROPAGATOR (Tr
 
 | Folder | Contents |
 |---|---|
-| `solver/` | C++ serial solver. Build and run instructions are in [`solver/README.md`](solver/README.md). |
+| `solver/` | C++ solver, serial and OpenMP parallel. Build and run instructions are in [`solver/README.md`](solver/README.md). |
 | `visualizer/` | Python terrain generator, mock fire spread and the viewer website. |
 | `inputs/examples/<name>/moisture_<percent>/` | Scenario inputs: `settings.json` plus one CSV grid per layer. Each example has a dry (`moisture_0`) and a wet (`moisture_15`) version. |
 | `outputs/<source>/examples/<name>/moisture_<percent>/` | Run results, where `<source>` is `serial`, `parallel`, `serial_ensemble`, `parallel_ensemble` or `mocks`. |
