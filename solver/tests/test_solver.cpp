@@ -1,4 +1,4 @@
-// Unit tests for the serial solver. No external framework: run the executable
+// Unit tests for the solver (serial and OpenMP). No external framework: run the executable
 // (or `ctest`) and it exits non-zero if any check fails.
 
 #include <algorithm>
@@ -19,6 +19,7 @@
 #include "probability.hpp"
 #include "rng.hpp"
 #include "simulation.hpp"
+#include "simulation_parallel.hpp"
 #include "terrain.hpp"
 #include "travel_time.hpp"
 
@@ -814,6 +815,107 @@ void test_outputs() {
   CHECK(points && points->array.size() == 1 && points->array[0].array[0].number == 2.0);
   const auto* run = json.find("run");
   CHECK(run && run->find("wall_time_s") && run->find("wall_time_s")->number == 0.25);
+  CHECK(json.find("solver") && json.find("solver")->string == "serial");
+  CHECK(run && run->find("threads") && run->find("threads")->number == 1.0);
+
+  // The parallel version records itself and its thread count.
+  wildfire::write_metadata_json(meta, grid, cfg, res, 0.25, 4);
+  const auto pjson = wildfire::parse_json(read_text(meta), meta);
+  CHECK(pjson.find("solver") && pjson.find("solver")->string == "parallel");
+  CHECK(pjson.find("model") &&
+        pjson.find("model")->string.find("OpenMP") != std::string::npos);
+  const auto* prun = pjson.find("run");
+  CHECK(prun && prun->find("threads") && prun->find("threads")->number == 4.0);
+}
+
+// --- OpenMP parallel version --------------------------------------------------
+
+// A varied landscape that exercises every part of the model: mixed fuels with
+// some non-burnable cells, hills, patchy moisture, and wind that changes speed
+// and direction across the grid. Deterministic for a given seed. The fuels
+// are the four most flammable (IDs 0-3), so the fire spreads over most of it.
+wildfire::Grid varied_grid(int rows, int cols, std::uint64_t seed) {
+  auto g = uniform_grid(rows, cols, Terrain::Grassland);
+  // Uniform [0, 1) value for cell i; salt picks an independent stream.
+  auto uniform = [&](int i, std::uint64_t salt) {
+    return wildfire::spread_draw(seed, static_cast<std::uint64_t>(i), salt);
+  };
+  for (int r = 0; r < rows; ++r) {
+    for (int c = 0; c < cols; ++c) {
+      const int i = g.index(r, c);
+      g.terrain[i] = uniform(i, 1) < 0.08
+                         ? Terrain::NonVegetated
+                         : static_cast<Terrain>(static_cast<int>(uniform(i, 2) * 4));
+      g.elevation_m[i] =
+          60.0 * std::sin(r * 0.15) * std::cos(c * 0.11) + 10.0 * uniform(i, 3);
+      g.moisture[i] = 0.1 * uniform(i, 4);
+      g.wind_speed_m_s[i] = 2.0 + 6.0 * uniform(i, 5);
+      g.wind_direction_deg[i] = 45.0 + 90.0 * r / rows + 20.0 * uniform(i, 6);
+    }
+  }
+  return g;
+}
+
+// True if two runs produced exactly the same ignition times and counters.
+bool same_result(const wildfire::SimResult& a, const wildfire::SimResult& b) {
+  return a.ignition_time_s == b.ignition_time_s &&
+         a.end_time_s == b.end_time_s &&
+         a.min_travel_time_s == b.min_travel_time_s &&
+         a.short_crossings == b.short_crossings && a.steps == b.steps &&
+         a.spread_attempts == b.spread_attempts &&
+         a.successful_spreads == b.successful_spreads &&
+         a.cells_ignited == b.cells_ignited &&
+         a.hit_max_duration == b.hit_max_duration;
+}
+
+void test_parallel_matches_serial() {
+  CHECK(wildfire::openmp_enabled());  // the build should find OpenMP
+
+  // Several ignitions, one of them delayed, on a varied landscape.
+  auto grid = varied_grid(60, 70, 7);
+  wildfire::SimConfig cfg = base_config(30, 35);
+  cfg.ignitions.push_back({5, 5, 0.0});
+  cfg.ignitions.push_back({50, 60, 120.0});
+  for (const auto& ig : cfg.ignitions) {
+    grid.terrain[grid.index(ig.row, ig.col)] = Terrain::Grassland;
+  }
+
+  // A run that is cut off by max_duration_s, with a coarser timestep.
+  wildfire::SimConfig short_cfg = cfg;
+  short_cfg.timestep_s = 5.0;
+  short_cfg.max_duration_s = 600.0;
+
+  const wildfire::SimConfig* configs[] = {&cfg, &short_cfg};
+  for (const wildfire::SimConfig* c : configs) {
+    for (std::uint64_t seed : {1u, 2u, 3u}) {
+      wildfire::SimConfig run_cfg = *c;
+      run_cfg.seed = seed;
+      const auto serial = wildfire::run_simulation(grid, run_cfg);
+      for (int threads : {1, 2, 3, 4, 8}) {
+        const auto parallel =
+            wildfire::run_simulation_parallel(grid, run_cfg, threads);
+        CHECK(same_result(serial, parallel));
+      }
+    }
+  }
+
+  // The landscape is a real test: the fire spreads widely in the long run
+  // and is cut off in the short one.
+  const auto full = wildfire::run_simulation_parallel(grid, cfg, 4);
+  CHECK(full.cells_ignited > 1000);
+  CHECK(!full.hit_max_duration);
+  CHECK(wildfire::run_simulation_parallel(grid, short_cfg, 4).hit_max_duration);
+}
+
+void test_parallel_errors() {
+  const auto grid = uniform_grid(5, 5, Terrain::Grassland);
+  CHECK(throws_invalid([&] { wildfire::run_simulation_parallel(grid, base_config(2, 2), 0); }));
+  CHECK(throws_invalid([&] { wildfire::run_simulation_parallel(grid, base_config(2, 2), -3); }));
+  // Same input checks as the serial version.
+  CHECK(throws_invalid([&] { wildfire::run_simulation_parallel(grid, base_config(5, 0), 2); }));
+  auto blocked = grid;
+  blocked.terrain[blocked.index(2, 2)] = Terrain::NonVegetated;
+  CHECK(throws_invalid([&] { wildfire::run_simulation_parallel(blocked, base_config(2, 2), 2); }));
 }
 
 }  // namespace
@@ -846,6 +948,8 @@ int main() {
   test_layer_errors();
   test_wind_conversion();
   test_outputs();
+  test_parallel_matches_serial();
+  test_parallel_errors();
 
   std::cout << (g_checks - g_failures) << "/" << g_checks << " checks passed\n";
   return g_failures == 0 ? 0 : 1;

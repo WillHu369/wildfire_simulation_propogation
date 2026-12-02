@@ -35,11 +35,12 @@ void write_grid_csv(const std::string& path, int rows, int cols,
                     const std::vector<double>& values);
 
 // In:  path (string); grid, cfg, result; wall_time_s (double, compute time)
-// Out: none; writes metadata.json
+//      threads (int): OpenMP threads used, or 0 for the serial version
+// Out: none; writes metadata.json ("solver" is "serial" or "parallel")
 // Why: tells the visualizer which model produced the run, and records the
 //      settings used and the compute time for serial/parallel comparisons.
 void write_metadata_json(const std::string& path, const Grid& grid,
                          const SimConfig& cfg, const SimResult& result,
-                         double wall_time_s);
+                         double wall_time_s, int threads = 0);
 
 }  // namespace wildfire
