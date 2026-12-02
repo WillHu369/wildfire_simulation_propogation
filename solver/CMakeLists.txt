@@ -21,8 +21,18 @@ add_library(wildfire_core
   src/io.cpp
   src/simulation_common.cpp
   src/simulation.cpp
+  src/simulation_parallel.cpp
 )
 target_include_directories(wildfire_core PUBLIC include)
+
+# OpenMP for the parallel version (--threads). Without it everything still
+# builds, but the parallel version only runs 1 thread.
+find_package(OpenMP)
+if(OpenMP_CXX_FOUND)
+  target_link_libraries(wildfire_core PUBLIC OpenMP::OpenMP_CXX)
+else()
+  message(WARNING "OpenMP not found: --threads will be limited to 1")
+endif()
 
 add_executable(wildfire_solver src/main.cpp)
 target_link_libraries(wildfire_solver PRIVATE wildfire_core)

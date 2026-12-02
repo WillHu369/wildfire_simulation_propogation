@@ -166,12 +166,14 @@ void write_grid_csv(const std::string& path, int rows, int cols,
 
 void write_metadata_json(const std::string& path, const Grid& grid,
                          const SimConfig& cfg, const SimResult& result,
-                         double wall_time_s) {
+                         double wall_time_s, int threads) {
+  const bool parallel = threads > 0;
   auto out = open_out(path);
   out << std::setprecision(15);
   out << "{\n";
-  out << "  \"model\": \"PROPAGATOR (C++ serial solver)\",\n";
-  out << "  \"solver\": \"serial\",\n";
+  out << "  \"model\": \"PROPAGATOR (C++ "
+      << (parallel ? "OpenMP" : "serial") << " solver)\",\n";
+  out << "  \"solver\": \"" << (parallel ? "parallel" : "serial") << "\",\n";
   out << "  \"scenario\": \"" << json_escape(cfg.scenario_name) << "\",\n";
   out << "  \"grid\": { \"rows\": " << grid.rows << ", \"cols\": " << grid.cols
       << " },\n";
@@ -180,6 +182,7 @@ void write_metadata_json(const std::string& path, const Grid& grid,
   out << "  \"never_ignited\": " << kNeverIgnited << ",\n";
   out << "  \"run\": {\n";
   out << "    \"wall_time_s\": " << wall_time_s << ",\n";
+  out << "    \"threads\": " << (parallel ? threads : 1) << ",\n";
   out << "    \"steps\": " << result.steps << ",\n";
   out << "    \"min_travel_time_s\": " << result.min_travel_time_s << ",\n";
   out << "    \"short_crossings\": " << result.short_crossings << ",\n";
