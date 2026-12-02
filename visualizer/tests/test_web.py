@@ -6,7 +6,7 @@ import pytest
 from visualizer import common
 from visualizer.generator import make_scenario
 from visualizer.mock_spread import run
-from visualizer.web import create_app, unpack
+from visualizer.web import create_app, find_scenarios, unpack
 
 
 @pytest.fixture
@@ -40,6 +40,14 @@ def test_lists_every_input_folder_with_its_sources(client):
         {"name": "examples/small", "sources": ["serial", "mocks", "serial_ensemble"]},
         {"name": "no_run", "sources": []},
     ]
+
+
+def test_lists_smaller_grids_first_then_by_name(tmp_path):
+    for name, size in [("size_1024", 24), ("size_128", 12), ("barriers", 12), ("size_32", 8)]:
+        terrain, settings = make_scenario(size, size, seed=1)
+        common.save_scenario(tmp_path / "inputs" / name, terrain, settings)
+    names = [s["name"] for s in find_scenarios(tmp_path)]
+    assert names == ["size_32", "barriers", "size_128", "size_1024"]
 
 
 def get_run(client, url):

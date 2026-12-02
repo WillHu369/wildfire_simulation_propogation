@@ -25,9 +25,19 @@ def run_folder(root, source, name):
     return root / "outputs" / source / name
 
 
+def grid_cells(csv_path):
+    """Number of cells in a CSV grid, counted without parsing the values."""
+    with open(csv_path, "rb") as f:
+        cols = f.readline().count(b",") + 1
+        rows = 1 + sum(block.count(b"\n") for block in iter(lambda: f.read(1 << 20), b""))
+    return rows * cols
+
+
 def find_scenarios(root):
+    """Every input folder and the run sources it has, smallest grid first."""
+    terrains = (root / "inputs").rglob("terrain_type.csv")
     scenarios = []
-    for terrain in sorted((root / "inputs").rglob("terrain_type.csv")):
+    for terrain in sorted(terrains, key=lambda path: (grid_cells(path), path)):
         name = terrain.parent.relative_to(root / "inputs").as_posix()
         sources = [
             s for s in SOURCES if (run_folder(root, s, name) / "ignition_time_s.csv").exists()
