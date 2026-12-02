@@ -3,7 +3,7 @@
 Final project for CSCI 596: a C++ wildfire spread solver based on PROPAGATOR (Trucchia et al. 2020), a terrain generator, and a browser-based 3D viewer for the results.
 
 ## Live Demo
-[Visit Demo]([https://example.com](https://willhu369.github.io/wildfire_simulation_propogation/))
+[Visit Demo](https://willhu369.github.io/wildfire_simulation_propogation/)
 
 ## Repository layout
 
