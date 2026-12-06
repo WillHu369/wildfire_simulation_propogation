@@ -7,7 +7,8 @@
   "end_time_s": 1347,
   "never_ignited": -1,
   "run": {
-    "wall_time_s": 0.0411141,
+    "wall_time_s": 0.0194495,
+    "threads": 1,
     "steps": 1348,
     "min_travel_time_s": 2.07999183028687,
     "short_crossings": 0,
