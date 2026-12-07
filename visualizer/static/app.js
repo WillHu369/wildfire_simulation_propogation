@@ -45,6 +45,8 @@ function setPlaying(playing) {
 
 function resetView() {
   const size = Math.max(state.run.rows, state.run.cols);
+  controls.minDistance = size * 0.15;
+  controls.maxDistance = size * 3;
   if (isMap()) camera.position.set(0, size * 2, 0.001);
   else camera.position.set(size * 0.65, size * 1.15, size * 1.3);
   controls.target.set(0, 0, 0);

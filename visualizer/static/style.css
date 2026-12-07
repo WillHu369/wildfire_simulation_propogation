@@ -27,6 +27,8 @@
   --stage: #1d2731;
   --control: #1f2932;
   --control-hover: #2c3843;
+  --accent: #f7822e;
+  --accent-hover: #ff9a4d;
 
   --water: #3c6e8f;
   --charred: #12161a;
@@ -171,7 +173,7 @@ body {
 #legend.swatches { display: grid; grid-template-columns: auto auto; gap: var(--space-2); }
 #legend.swatches div { display: flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
 #legend .swatch { width: 12px; height: 12px; flex: none; }
-#legend.scale { display: flex; gap: var(--space-3); height: clamp(100px, calc(100vh - 690px), 260px); padding: var(--space-1) 0; }
+#legend.scale { display: flex; gap: var(--space-3); height: clamp(100px, calc(100vh - 685px), 260px); padding: var(--space-1) 0; }
 #legend .gradient { position: relative; width: var(--space-3); }
 #legend .gradient-ticks { position: relative; width: 56px; }
 #legend .gradient-ticks span {
@@ -263,3 +265,13 @@ button, select {
   transition: border-color var(--duration);
 }
 button:hover, select:hover { background: var(--control-hover); border-color: var(--ink-6); }
+
+#play {
+  min-width: 80px;
+  padding: var(--space-1) var(--space-3);
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--ink-0);
+  font-weight: var(--weight-bold);
+}
+#play:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
