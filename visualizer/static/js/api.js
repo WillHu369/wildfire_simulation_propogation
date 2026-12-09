@@ -1,5 +1,7 @@
 const ARRAY_TYPES = { float32: Float32Array, uint8: Uint8Array };
 const MOISTURE = /\/moisture_(\d+)$/;
+const RECENT = 4;
+const recent = new Map();
 
 export async function fetchScenarios() {
   const response = await fetch("api/scenarios.json");
@@ -8,10 +10,19 @@ export async function fetchScenarios() {
 }
 
 async function fetchPacked(url) {
+  if (recent.has(url)) {
+    const buffer = recent.get(url);
+    recent.delete(url);
+    recent.set(url, buffer);
+    return buffer;
+  }
   const response = await fetch(url);
   if (!response.ok) return null;
   const stream = response.body.pipeThrough(new DecompressionStream("gzip"));
-  return new Response(stream).arrayBuffer();
+  const buffer = await new Response(stream).arrayBuffer();
+  recent.set(url, buffer);
+  if (recent.size > RECENT) recent.delete(recent.keys().next().value);
+  return buffer;
 }
 
 export async function fetchRun(folder, scenario) {

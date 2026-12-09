@@ -20,6 +20,7 @@ All values live as CSS custom properties in `:root` of [`static/style.css`](stat
 | `--stage` | `#1d2731` | 3D scene background, lifted so the map separates from the page | |
 | `--control` | `#1f2932` | Fill of anything clickable: options, buttons, selects | |
 | `--control-hover` | `#2c3843` | Hover fill for controls | |
+| `--accent` | `#f7822e` | Primary action only (Play); `--accent-hover` `#ff9a4d` on hover | |
 
 Surfaces (`--ink-0` to `--ink-4`, `--stage`, `--control`) are cool blue-greys, which set off the warm greens and tans of the map; text greys (`--ink-5` to `--ink-8`) stay neutral. Pure black (`#000`) is not used. There is no interface accent colour. Every option has three states that never look alike:
 
@@ -64,7 +65,7 @@ Hierarchy comes from size and weight, not colour.
 
 - 8 px base unit with a 4 px half step: `--space-1` 4, `--space-2` 8, `--space-3` 16, `--space-4` 24, `--space-5` 32 px.
 - Cards are padded with `--space-3`, and stacked cards are `--space-3` apart.
-- The screen is split into a fixed header (`--header-h`, title and clock), a map area, a fixed footer (`--footer-h`, timeline), a left column (run settings card above the legend card) and a right column (fire activity and ground colour). Both columns are `--sidebar-w` wide and sit `--space-4` from the screen edge; the legend card takes the height left under the run settings.
+- The screen is split into a fixed header (`--header-h`, title and clock), a map area, a fixed footer (`--footer-h`, timeline), a left column (run settings card) and a right column (fire activity, ground colour and legend cards). Both columns are `--sidebar-w` wide and sit `--space-4` from the screen edge; the legend ramp shrinks with the window height so the right column fits without scrolling.
 
 ## Lines, corners and motion
 
@@ -79,11 +80,12 @@ Hierarchy comes from size and weight, not colour.
 | Card | `--ink-1` fill, `--line` border, `--space-3` padding, bold `--text-sm` title |
 | Field (Run settings) | `--text-sm` caption above its control, `--space-2` between fields; option groups and selects span the card width |
 | Control card (Ground colour) | `--ink-2` fill, `--line-strong` border, so it reads as an input area |
-| Segmented options (Output, Run, Moisture, View) | One `--line-strong` box divided by 1 px gaps, using the three option states above |
+| Segmented options (Run, Moisture, View) | One `--line-strong` box divided by 1 px gaps, using the three option states above |
 | Option list (Ground colour) | 12 px square boxes with `--ink-7` labels; the checked entry has a filled `--ink-8` square and a bold `--ink-8` label |
-| Button, select | `--control` fill, `--line-strong` border, `--text-sm`; `--control-hover` fill and `--ink-6` border on hover |
+| Button, select | `--control` fill, `--line-strong` border, `--text-sm`; `--control-hover` fill and `--ink-6` border on hover. Play uses `--accent` fill with bold `--ink-0` text |
 | Timeline | 2 px track, `--ink-8` progress over `--ink-4`, square 10 px handle |
 | Legend | Land cover swatches, or a vertical data ramp with mono tick labels and an `--ink-8` time marker |
+| Loading | Card centred on the map with a 2 px `--ink-4` track and a sliding `--ink-8` bar, shown while a run loads |
 
 ## Do and don't
 

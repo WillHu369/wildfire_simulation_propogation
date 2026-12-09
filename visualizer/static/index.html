@@ -23,6 +23,11 @@
 
   <canvas id="view"></canvas>
 
+  <div id="loading" class="card">
+    <div class="label">Loading map</div>
+    <div class="loading-bar"></div>
+  </div>
+
   <div id="sidebar">
     <aside id="stats" class="card">
       <div class="label">Fire activity</div>
@@ -36,22 +41,21 @@
       <div class="label">Ground colour</div>
       <div id="color-modes" class="mode-list"></div>
     </aside>
+
+    <aside id="landcover" class="card">
+      <div id="legend-title" class="label">Land cover</div>
+      <div id="legend"></div>
+    </aside>
   </div>
 
   <div id="leftbar">
     <aside id="controls" class="card">
       <div class="label">Run settings</div>
       <div class="field"><span class="caption">Scenario</span><select id="scenario"></select></div>
-      <div class="field"><span class="caption">Output</span><span id="sources" class="sources"></span></div>
       <div class="field"><span class="caption">Run</span><span id="modes" class="sources"></span></div>
       <div class="field"><span class="caption">Moisture</span><span id="moistures" class="sources"></span></div>
       <div class="field"><span class="caption">View</span><span id="views" class="sources"></span></div>
       <button id="reset-view">Reset view</button>
-    </aside>
-
-    <aside id="landcover" class="card">
-      <div id="legend-title" class="label">Land cover</div>
-      <div id="legend"></div>
     </aside>
   </div>
 

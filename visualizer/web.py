@@ -2,6 +2,7 @@ import argparse
 import gzip
 import json
 import struct
+from functools import lru_cache
 
 import numpy as np
 from flask import Flask, Response, abort, jsonify
@@ -111,8 +112,12 @@ def create_app(root=REPO_ROOT):
     def index():
         return app.send_static_file("index.html")
 
+    @lru_cache(maxsize=16)
+    def packed(name, source=None):
+        return gzip.compress(load_for_browser(root, name, source), compresslevel=1)
+
     def binary(body):
-        return Response(gzip.compress(body, compresslevel=1), mimetype="application/octet-stream")
+        return Response(body, mimetype="application/octet-stream")
 
     @app.get("/api/scenarios.json")
     def scenarios():
@@ -123,13 +128,13 @@ def create_app(root=REPO_ROOT):
         found = {s["name"]: s["sources"] for s in find_scenarios(root)}
         if source not in found.get(name, []):
             abort(404)
-        return binary(load_for_browser(root, name, source))
+        return binary(packed(name, source))
 
     @app.get("/api/terrain/<path:name>.bin")
     def terrain(name):
         if name not in [s["name"] for s in find_scenarios(root)]:
             abort(404)
-        return binary(load_for_browser(root, name))
+        return binary(packed(name))
 
     return app
 
