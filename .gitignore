@@ -93,7 +93,3 @@ agents/
 !.github/
 __pycache__/
 site/
-
-# 2048 examples: kept local only for now, too large for the Pages site
-inputs/examples/size_2048*/
-outputs/*/examples/size_2048*/
