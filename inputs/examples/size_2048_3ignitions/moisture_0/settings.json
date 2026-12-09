@@ -1,0 +1,21 @@
+{
+  "ignition_points": [
+    [
+      339,
+      1804
+    ],
+    [
+      1150,
+      1000
+    ],
+    [
+      1700,
+      350
+    ]
+  ],
+  "timestep_s": 1.0,
+  "max_duration_s": 21600.0,
+  "seed": 0,
+  "burn_duration_s": 600.0,
+  "cell_size_m": 20.0
+}
