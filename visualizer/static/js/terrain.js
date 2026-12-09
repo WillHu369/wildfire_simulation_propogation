@@ -136,15 +136,12 @@ function buildOutline(rows, cols, position) {
   );
 }
 
-function buildColorTextures(data, stats) {
-  const { rows, cols, arrays } = data;
-  const n = rows * cols;
-  const { elevation_m: elevation, ignition_time_s: ignition, terrain_type: types } = arrays;
-  const probability = arrays.burn_probability;
+function colorLayers(data, stats) {
+  const { elevation_m: elevation, ignition_time_s: ignition, terrain_type: types } = data.arrays;
+  const probability = data.arrays.burn_probability;
   const typeColors = Object.fromEntries(
     Object.entries(data.terrain_types).map(([id, t]) => [id, rgb(t.color)]),
   );
-  const water = rgb(WATER);
   const notReached = rgb(NOT_REACHED);
   const layers = {
     vegetation: (k) => typeColors[types[k]],
@@ -153,20 +150,31 @@ function buildColorTextures(data, stats) {
       ignition[k] >= 0 ? dataColor(ignition[k] / (stats.maxArrival || 1)) : notReached,
     probability: (k) => dataColor(probability[k]),
   };
-  const textures = {};
-  for (const [mode, colorOf] of Object.entries(layers)) {
-    if (mode === "probability" && !probability) continue;
-    const fireLayer = mode === "arrival" || mode === "probability";
-    const pixels = new Uint8Array(n * 4);
-    for (let k = 0; k < n; k++) {
-      let c = colorOf(k);
-      if (fireLayer && types[k] === NON_VEGETATED) c = typeColors[NON_VEGETATED];
-      if (arrays.water_mask?.[k]) c = water;
-      pixels.set([...c, 255], k * 4);
-    }
-    textures[mode] = makeTexture(pixels, cols, rows, THREE.UnsignedByteType);
+  if (!probability) delete layers.probability;
+  return layers;
+}
+
+export function colorTexture(run, mode) {
+  if (run.textures[mode]) return run.textures[mode];
+  const { rows, cols, arrays } = run.data;
+  const types = arrays.terrain_type;
+  const colorOf = run.layers[mode];
+  const fireLayer = mode === "arrival" || mode === "probability";
+  const barren = rgb(run.data.terrain_types[NON_VEGETATED].color);
+  const water = rgb(WATER);
+  const waterMask = arrays.water_mask;
+  const pixels = new Uint8Array(rows * cols * 4);
+  for (let k = 0; k < rows * cols; k++) {
+    let c = colorOf(k);
+    if (fireLayer && types[k] === NON_VEGETATED) c = barren;
+    if (waterMask?.[k]) c = water;
+    pixels[k * 4] = c[0];
+    pixels[k * 4 + 1] = c[1];
+    pixels[k * 4 + 2] = c[2];
+    pixels[k * 4 + 3] = 255;
   }
-  return textures;
+  run.textures[mode] = makeTexture(pixels, cols, rows, THREE.UnsignedByteType);
+  return run.textures[mode];
 }
 
 export function buildTerrain(data) {
@@ -189,7 +197,6 @@ export function buildTerrain(data) {
     }
   }
   const contour = stats.high - stats.low > 1 ? niceInterval(stats.high - stats.low) : 0;
-  const textures = buildColorTextures(data, stats);
 
   const geometry = buildGeometry(rows, cols, elevation);
   const material = new THREE.ShaderMaterial({
@@ -199,7 +206,7 @@ export function buildTerrain(data) {
     polygonOffsetFactor: 1,
     polygonOffsetUnits: 1,
     uniforms: {
-      uColor: { value: textures.vegetation },
+      uColor: { value: null },
       uShowCharred: { value: 1 },
       uFire: { value: makeTexture(fire, cols, rows, THREE.FloatType) },
       uTime: { value: 0 },
@@ -219,7 +226,8 @@ export function buildTerrain(data) {
     elevation,
     ignition,
     duration,
-    textures,
+    layers: colorLayers(data, stats),
+    textures: {},
     contour,
     ...stats,
     terrain: new THREE.Mesh(geometry, material),

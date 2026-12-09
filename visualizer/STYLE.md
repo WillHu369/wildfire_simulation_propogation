@@ -80,11 +80,12 @@ Hierarchy comes from size and weight, not colour.
 | Card | `--ink-1` fill, `--line` border, `--space-3` padding, bold `--text-sm` title |
 | Field (Run settings) | `--text-sm` caption above its control, `--space-2` between fields; option groups and selects span the card width |
 | Control card (Ground colour) | `--ink-2` fill, `--line-strong` border, so it reads as an input area |
-| Segmented options (Output, Run, Moisture, View) | One `--line-strong` box divided by 1 px gaps, using the three option states above |
+| Segmented options (Run, Moisture, View) | One `--line-strong` box divided by 1 px gaps, using the three option states above |
 | Option list (Ground colour) | 12 px square boxes with `--ink-7` labels; the checked entry has a filled `--ink-8` square and a bold `--ink-8` label |
 | Button, select | `--control` fill, `--line-strong` border, `--text-sm`; `--control-hover` fill and `--ink-6` border on hover. Play uses `--accent` fill with bold `--ink-0` text |
 | Timeline | 2 px track, `--ink-8` progress over `--ink-4`, square 10 px handle |
 | Legend | Land cover swatches, or a vertical data ramp with mono tick labels and an `--ink-8` time marker |
+| Loading | Card centred on the map with a 2 px `--ink-4` track and a sliding `--ink-8` bar, shown while a run loads |
 
 ## Do and don't
 

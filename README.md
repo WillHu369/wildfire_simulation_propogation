@@ -34,7 +34,7 @@ On macOS or Linux, use `python3.12` and `.venv/bin/python` instead.
 .venv/Scripts/python -m visualizer.web
 ```
 
-Open <http://127.0.0.1:5000>. Pick a scenario, an output source (serial, parallel or mocks) and whether to show a single run or the ensemble. The sidebar colours the ground by vegetation, elevation, arrival time or, for ensembles, burn probability. Sources without a run for that scenario are greyed out, and the page then shows the terrain only. Use `--port 5001` if port 5000 is busy. The look of the page is defined in [`visualizer/STYLE.md`](visualizer/STYLE.md); change the tokens there rather than adding new values.
+Open <http://127.0.0.1:5000>. Pick a scenario and whether to show a single run or the ensemble; the page shows the `parallel` and `parallel_ensemble` results. The sidebar colours the ground by vegetation, elevation, arrival time or, for ensembles, burn probability. Scenarios without a run show the terrain only. Use `--port 5001` if port 5000 is busy. The look of the page is defined in [`visualizer/STYLE.md`](visualizer/STYLE.md); change the tokens there rather than adding new values.
 
 ## Publish on GitHub Pages
 
@@ -63,10 +63,10 @@ The solver spreads fire by chance, so one run is a single random sample with unb
 
 ```sh
 .venv/Scripts/python -m visualizer.ensemble --runs 50
-.venv/Scripts/python -m visualizer.ensemble --source parallel --solver path/to/parallel_solver
+.venv/Scripts/python -m visualizer.ensemble --source parallel
 ```
 
-This needs the solver built first (see [`solver/README.md`](solver/README.md)) and writes to `outputs/<source>_ensemble/examples/`. Seeds run in parallel on all CPU cores (`--workers` to limit it); the 512 x 512 example takes about a minute at 50 runs.
+This needs the solver built first (see [`solver/README.md`](solver/README.md)) and writes to `outputs/<source>_ensemble/examples/`. Seeds run in parallel on all CPU cores (`--workers` to limit it), and `--source parallel` runs the OpenMP version with `--threads` per seed (1 by default). The 512 x 512 example takes about a minute at 50 runs.
 
 ## Tests
 

@@ -6,8 +6,8 @@ import { BACKGROUND, COLOR_MODES } from "./js/colors.js";
 import { createFlames, drawFlames, fireAt, indexFire } from "./js/fire.js";
 import { moveLegendMarker, showLegend } from "./js/legend.js";
 import { check, checked, setupOptions, syncUrl } from "./js/options.js";
-import { applyHeights, buildTerrain, disposeTerrain } from "./js/terrain.js";
-import { $, formatTime, prettyName } from "./js/util.js";
+import { applyHeights, buildTerrain, colorTexture, disposeTerrain } from "./js/terrain.js";
+import { $, formatTime, nextFrame, prettyName } from "./js/util.js";
 import { buildWind, createWind } from "./js/wind.js";
 
 const canvas = $("view");
@@ -26,7 +26,7 @@ const state = { run: null, time: 0, playing: false, fire: null, fireTime: null, 
 
 const isMap = () => checked("view") === "map";
 const heightScale = () => (isMap() ? 0 : 1 / state.run.data.cell_size_m);
-const folderFor = (source) => (checked("mode") === "ensemble" ? `${source}_ensemble` : source);
+const folderFor = (mode) => (mode === "ensemble" ? "parallel_ensemble" : "parallel");
 
 function setTime(t) {
   const run = state.run;
@@ -65,11 +65,11 @@ function applyView() {
 
 function applyColorMode() {
   const run = state.run;
-  $("probability-option").hidden = !run.textures.probability;
-  if (!run.textures[checked("color")]) check("color", "vegetation");
+  $("probability-option").hidden = !run.layers.probability;
+  if (!run.layers[checked("color")]) check("color", "vegetation");
   const mode = checked("color");
   const uniforms = run.terrain.material.uniforms;
-  uniforms.uColor.value = run.textures[mode];
+  uniforms.uColor.value = colorTexture(run, mode);
   uniforms.uShowCharred.value = mode === "vegetation" || mode === "elevation" ? 1 : 0;
   showLegend(run, mode, state.time);
 }
@@ -88,11 +88,16 @@ function updateFire(seconds) {
 
 async function loadRun(startTime = 0) {
   const load = ++state.loads;
+  $("loading").hidden = false;
+  await nextFrame();
   let data;
   try {
-    data = await fetchRun(folderFor(checked("source")), currentScenario());
+    data = await fetchRun(folderFor(checked("mode")), currentScenario());
   } catch (error) {
-    if (load === state.loads) $("status").textContent = `Could not load: ${error.message}`;
+    if (load === state.loads) {
+      $("status").textContent = `Could not load: ${error.message}`;
+      $("loading").hidden = true;
+    }
     return;
   }
   if (load !== state.loads) return;
@@ -119,6 +124,7 @@ async function loadRun(startTime = 0) {
   applyView();
   setPlaying(false);
   setTime(startTime);
+  $("loading").hidden = true;
 }
 
 function resize() {
@@ -142,9 +148,8 @@ function animate() {
 }
 
 const params = new URLSearchParams(window.location.search);
-const { sources, scenarios } = await fetchScenarios();
+const { scenarios } = await fetchScenarios();
 const { groups, levels } = groupScenarios(scenarios);
-const outputs = sources.filter((s) => !s.endsWith("_ensemble"));
 
 function currentScenario() {
   const group = groups[$("scenario").value];
@@ -163,10 +168,7 @@ function limitTo(name, isAvailable) {
 function showOptions() {
   const group = groups[$("scenario").value];
   limitTo("moisture", (level) => level in group);
-  const runs = currentScenario().sources;
-  const has = (source, mode) => runs.includes(mode === "ensemble" ? `${source}_ensemble` : source);
-  limitTo("source", (source) => MODES.some((mode) => has(source, mode)));
-  limitTo("mode", (mode) => has(checked("source"), mode));
+  limitTo("mode", (mode) => currentScenario().sources.includes(folderFor(mode)));
 }
 
 function restart() {
@@ -178,11 +180,7 @@ function onOptionChange(name) {
   if (["scenario", "moisture", "mode"].includes(name)) {
     showOptions();
     loadRun();
-  } else if (name === "source") {
-    showOptions();
-    loadRun();
-  }
-  else if (name === "view") {
+  } else if (name === "view") {
     applyView();
     restart();
   } else if (name === "color") {
@@ -192,7 +190,6 @@ function onOptionChange(name) {
   syncUrl({
     scenario: $("scenario").value,
     moisture: checked("moisture"),
-    source: checked("source"),
     mode: checked("mode"),
     view: checked("view"),
     color: checked("color"),
@@ -207,7 +204,6 @@ $("scenario").addEventListener("change", () => onOptionChange("scenario"));
 
 setupOptions(
   {
-    source: { container: "sources", values: outputs, default: outputs[0] },
     mode: { container: "modes", values: MODES, default: "single" },
     moisture: { container: "moistures", values: levels, default: levels[0], label: (v) => `${v}%` },
     view: { container: "views", values: ["3D", "map"], default: "3D" },

@@ -166,6 +166,24 @@ body {
 #leftbar { left: var(--space-4); }
 #sidebar .card, #leftbar .card { position: static; }
 #ground { background: var(--ink-2); border: var(--line-strong); }
+
+#loading {
+  top: calc(var(--header-h) + (100vh - var(--header-h) - var(--footer-h)) / 2);
+  left: 50%;
+  width: 180px;
+  transform: translate(-50%, -50%);
+}
+.loading-bar { position: relative; height: 2px; margin-top: var(--space-2); overflow: hidden; background: var(--ink-4); }
+.loading-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  transform: translateX(-100%);
+  background: var(--ink-8);
+  animation: loading 1s ease-in-out infinite;
+}
+@keyframes loading { to { transform: translateX(250%); } }
 #stats .big { font-size: var(--text-xl); margin-top: var(--space-2); }
 #stats .medium { font-size: var(--text-lg); margin-top: var(--space-3); }
 

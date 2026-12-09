@@ -1,0 +1,26 @@
+{
+  "model": "PROPAGATOR (C++ OpenMP solver)",
+  "solver": "parallel",
+  "scenario": "moisture_15",
+  "grid": { "rows": 128, "cols": 128 },
+  "cell_size_m": 20,
+  "end_time_s": 24,
+  "never_ignited": -1,
+  "run": {
+    "wall_time_s": 0.0003688,
+    "threads": 8,
+    "steps": 25,
+    "min_travel_time_s": 10.0210220654431,
+    "short_crossings": 0,
+    "hit_max_duration": false,
+    "cells_ignited": 5,
+    "spread_attempts": 34,
+    "successful_spreads": 4
+  },
+  "settings": {
+    "ignition_points": [[64, 64]],
+    "timestep_s": 1,
+    "max_duration_s": 21600,
+    "seed": 0
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "model": "PROPAGATOR ensemble (parallel, 50 runs)",
+  "scenario": "moisture_15",
+  "runs": 50,
+  "seeds": [
+    0,
+    49
+  ],
+  "grid": {
+    "rows": 64,
+    "cols": 64
+  },
+  "cell_size_m": 20.0,
+  "end_time_s": 107.5,
+  "never_ignited": -1.0,
+  "settings": {
+    "ignition_points": [
+      [
+        61,
+        55
+      ]
+    ],
+    "timestep_s": 1.0,
+    "max_duration_s": 21600.0,
+    "seed": 0,
+    "burn_duration_s": 600.0,
+    "cell_size_m": 20.0
+  }
+}
