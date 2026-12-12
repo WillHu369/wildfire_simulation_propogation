@@ -1,6 +1,0 @@
-Stuff that I decided to go ahead witht the visualiser for that may need changes later - 
-
-1. Multiple ignition points. The current specification in the docs lets the fire
-start at only one cell (row, col). But we can set up the test scenario or a real fire
-to have more than one start point using a list of row cols. Well atleast ill have the visaulizer support this wether we want 
-the solver to actually solve for this is another can of worms
